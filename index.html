@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Color Sort Puzzle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="description" content="Fun, colorful tube color sort puzzle with smooth animations" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
+    <style>
+        :root { color-scheme: light dark; }
+        html, body { height: 100%; }
+        body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+
+        .screen { display: none; }
+        .screen.active { display: flex; }
+
+        .tube { perspective: 600px; }
+        .tube-inner { transition: transform 200ms ease; }
+        .tube.highlight { box-shadow: 0 0 0 3px rgba(255,255,255,0.25) inset; }
+        .ball { transition: transform 220ms cubic-bezier(.2,.9,.2,1.1), box-shadow 200ms ease, filter 200ms ease; }
+        .ball.bounce { animation: bounce 380ms ease; }
+        .ball.glow { box-shadow: 0 0 14px 4px rgba(255,255,255,0.35); filter: brightness(1.1) saturate(1.1); }
+        @keyframes bounce {
+            0% { transform: translateY(-6%) scale(1.02); }
+            50% { transform: translateY(0) scale(0.98); }
+            100% { transform: translateY(-3%) scale(1); }
+        }
+
+        .particle { position: absolute; width: 8px; height: 8px; border-radius: 9999px; pointer-events: none; opacity: 0; }
+        @keyframes pop {
+            0% { transform: translate(0,0) scale(0.6); opacity: 0; }
+            15% { opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="min-h-full bg-gradient-to-b from-slate-900 via-slate-900 to-slate-800 text-slate-100">
+    <div id="app" class="min-h-full flex flex-col">
+        <!-- Top bar -->
+        <header class="flex items-center justify-between px-4 md:px-6 py-3">
+            <div class="flex items-center gap-2 select-none">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-pink-400 to-fuchsia-600 shadow-lg"></div>
+                <h1 class="text-xl md:text-2xl font-extrabold tracking-tight">Color Sort</h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btnSound" class="rounded-lg px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/20 transition text-sm">Sound: On</button>
+                <button id="btnSettingsTop" class="rounded-lg px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/20 transition text-sm">Settings</button>
+            </div>
+        </header>
+
+        <!-- Screens -->
+        <main class="flex-1">
+            <!-- Home Screen -->
+            <section id="screenHome" class="screen active flex-col items-center justify-center text-center px-6 gap-6">
+                <div class="flex flex-col items-center gap-4">
+                    <h2 class="text-3xl md:text-5xl font-extrabold">Relaxing Color Sort</h2>
+                    <p class="text-slate-300 max-w-xl">Drag or tap to move balls between tubes. Sort by color to win. Smooth, responsive, and satisfying.</p>
+                </div>
+                <div class="flex flex-col sm:flex-row items-center gap-3">
+                    <button id="btnPlay" class="rounded-xl px-6 py-3 text-base md:text-lg font-semibold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 shadow-lg shadow-emerald-900/30 active:translate-y-px transition">Play</button>
+                    <button id="btnSettings" class="rounded-xl px-6 py-3 text-base md:text-lg font-semibold bg-white/10 hover:bg-white/15 active:bg-white/20 transition">Settings</button>
+                </div>
+            </section>
+
+            <!-- Game Screen -->
+            <section id="screenGame" class="screen flex-col gap-2">
+                <div class="flex items-center justify-between px-4 md:px-6 py-2">
+                    <div class="flex items-center gap-2 text-sm">
+                        <span class="bg-white/10 rounded-md px-2 py-1">Level <span id="lblLevel">1</span>/<span id="lblLevelMax">25</span></span>
+                        <span class="bg-white/10 rounded-md px-2 py-1">Moves <span id="lblMoves">0</span></span>
+                        <span class="bg-white/10 rounded-md px-2 py-1">Time <span id="lblTime">0:00</span></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btnUndo" class="rounded-lg px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/20 transition text-sm">Undo</button>
+                        <button id="btnRedo" class="rounded-lg px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/20 transition text-sm">Redo</button>
+                        <button id="btnHint" class="rounded-lg px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/20 transition text-sm">Hint</button>
+                        <button id="btnHome" class="rounded-lg px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/20 transition text-sm">Home</button>
+                    </div>
+                </div>
+
+                <div id="gameContainer" class="relative flex-1 overflow-hidden px-2 md:px-6 pb-4">
+                    <div id="particles" class="pointer-events-none absolute inset-0"></div>
+                    <div id="board" class="mx-auto grid place-items-end gap-x-3 gap-y-2 transition-[grid-template-columns]"></div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Modal (Settings) -->
+        <section id="modalSettings" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm items-center justify-center p-4">
+            <div class="bg-slate-900 border border-white/10 rounded-2xl p-5 w-full max-w-md shadow-2xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold">Settings</h3>
+                    <button id="btnCloseSettings" class="rounded-md px-2 py-1 bg-white/10 hover:bg-white/15">Close</button>
+                </div>
+                <div class="space-y-3 text-sm">
+                    <label class="flex items-center justify-between gap-4">
+                        <span>Sound effects</span>
+                        <input id="toggleSound" type="checkbox" class="accent-emerald-500" checked />
+                    </label>
+                    <label class="flex items-center justify-between gap-4">
+                        <span>Vibration (if supported)</span>
+                        <input id="toggleHaptics" type="checkbox" class="accent-emerald-500" checked />
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- Audio -->
+        <audio id="sfxMove" preload="auto">
+            <source src="data:audio/mp3;base64,//uQZAAAAAAAAAAAAAAAAAAAA..." type="audio/mp3">
+        </audio>
+        <audio id="sfxWin" preload="auto">
+            <source src="data:audio/mp3;base64,//uQZAAAAAAAAAAAAAAAAAAAA..." type="audio/mp3">
+        </audio>
+    </div>
+
+    <script src="./main.js"></script>
+</body>
+</html>
+
